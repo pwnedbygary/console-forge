@@ -15,6 +15,7 @@ from console_forge.tools_manager import get_gpu_vram
 
 MIN_VRAM_MIB = 6500
 REF_KEYS = ("front", "back", "left", "top", "right")
+OPTIONAL_REF_KEYS = ("right",)
 
 LogFn = Callable[[str], None]
 StageFn = Callable[[int, int, str], None]
@@ -54,6 +55,10 @@ class JobConfig:
                 if not path.exists():
                     raise FileNotFoundError(f"{key} reference not found: {path}")
                 refs[key] = str(path)
+                continue
+            if key in OPTIONAL_REF_KEYS:
+                if base is not None and (base / f"{key}.png").exists():
+                    refs[key] = str(base / f"{key}.png")
                 continue
             if base is None:
                 raise FileNotFoundError(f"No {key} reference and refs_dir is not set for '{self.name}'")
@@ -128,10 +133,11 @@ def _require_vram(minimum: int = MIN_VRAM_MIB) -> None:
 def _build_env(cfg: Settings) -> Dict[str, str]:
     data = Path(cfg.data_dir)
     env = os.environ.copy()
-    env["HF_HOME"] = str(data / "hf")
-    env["HY3DGEN_MODELS"] = str(data / "hy3dgen")
-    env["TORCH_HOME"] = str(data / "torch")
+    env["HF_HOME"] = str(data / "hf-cache")
+    env["HY3DGEN_MODELS"] = str(data / "hf-cache" / "hy3dgen")
+    env["TORCH_HOME"] = str(data / "torch-cache")
     env["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
+    env["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
     for key in ("HF_HOME", "HY3DGEN_MODELS", "TORCH_HOME"):
         Path(env[key]).mkdir(parents=True, exist_ok=True)
     return env
@@ -176,8 +182,15 @@ def run_pipeline(job: JobConfig, cfg: Settings, on_log: Optional[LogFn] = None,
 
         stage(2, 5, "Mesh Cleanup & Decimation")
         cropped = out_dir / f"{job.name}_cropped"
-        _run_stage([env_py, pdir / "prep_and_sheet.py", "--crop-refs", str(cropped)], env, log, cancel_event)
-        use = {k: (str(cropped / f"{k}.png") if (cropped / f"{k}.png").exists() else refs[k]) for k in REF_KEYS}
+        src_dir = job.refs_dir or str(Path(refs["front"]).parent)
+        _run_stage([env_py, pdir / "prep_and_sheet.py", "--crop-refs", src_dir, str(cropped)], env, log, cancel_event)
+        use = {}
+        for k in refs.keys():
+            cropped_png = cropped / f"{k}.png"
+            if cropped_png.exists() and not (k == "left" and Path(refs[k]).name != "left.png"):
+                use[k] = str(cropped_png)
+            else:
+                use[k] = refs[k]
         _run_stage([blender, "--factory-startup", "-b", "--python", pdir / "blender_finalize_console.py", "--",
                     "--raw-glb", raw_glb, "--front", use["front"], "--back", use["back"], "--left", use["left"],
                     "--top", use["top"], "--out-glb", clean_glb, "--preview-dir", out_dir, "--name", job.name,

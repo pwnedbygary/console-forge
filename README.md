@@ -6,6 +6,28 @@ ConsoleForge wraps a full multi-view → mesh → texture pipeline behind a sing
 PySide6 GUI (and a scriptable CLI backend), so a set of 2D reference renders can
 become a game-engine-ready asset without leaving the app.
 
+## Screenshots
+
+### Generate Tab
+
+![ConsoleForge Generate Tab](docs/screenshots/gui_generate.png)
+
+Generate tab showing 4-view studio reference thumbnails, parameters, 4-angle contact
+sheet preview, and live pipeline log.
+
+### Tools & Settings Tab
+
+![ConsoleForge Tools & Settings Tab](docs/screenshots/gui_tools.png)
+
+Upgradable external toolchain & model manager with live component status.
+
+### Sample Results
+
+| Atari 2600 | Sega Game Gear |
+| --- | --- |
+| ![Atari 2600 result](docs/screenshots/result_atari2600.png) | ![Sega Game Gear result](docs/screenshots/result_gamegear.png) |
+| 12,500 tris, watertight (`0` non-manifold), `634 KB` GLB, `--sharpen 1.15 --skip-delight`, `14.0 s` paint @ `4.16 GB` peak VRAM. | 12,500 tris, watertight (`0` non-manifold), `520 KB` GLB, `--sharpen 1.15 --skip-delight`, `14.0 s` paint @ `4.16 GB` peak VRAM. |
+
 ## Pipeline
 
 1. **4-view studio reference** — front / back / left / right (or top) renders of the
@@ -34,7 +56,7 @@ Everything the GUI does is available headless:
 
 ```bash
 # Full end-to-end generation
-./ConsoleForge-x86_64.AppImage generate --views ./refs/ --out ./out --budget 150000
+./ConsoleForge-x86_64.AppImage generate --name atari2600 --refs ./refs/atari2600 --out ./out --width 0.34 --center-mode bottom --target-tris 12500 --sharpen 1.15 --skip-delight
 
 # External toolchain / model management
 ./ConsoleForge-x86_64.AppImage tools status
@@ -43,7 +65,7 @@ Everything the GUI does is available headless:
 ./ConsoleForge-x86_64.AppImage tools download-models
 ./ConsoleForge-x86_64.AppImage tools check-updates
 
-# PolyStrata (mesh post-processing) control
+# PolyStrata local LLM VRAM handoff
 ./ConsoleForge-x86_64.AppImage polystrata status
 ./ConsoleForge-x86_64.AppImage polystrata unload
 ./ConsoleForge-x86_64.AppImage polystrata reload

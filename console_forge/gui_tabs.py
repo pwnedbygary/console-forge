@@ -6,7 +6,7 @@ import shutil
 import threading
 
 from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
@@ -108,7 +108,7 @@ class ToolsTab(QWidget):
 
     # ------------------------------------------------------------- builders
     def _build_settings_group(self) -> QGroupBox:
-        box = QGroupBox("Paths & Settings")
+        box = QGroupBox("Paths && Settings")
         form = QFormLayout(box)
 
         self.data_dir_edit = QLineEdit(self.cfg.data_dir)
@@ -247,8 +247,7 @@ class ToolsTab(QWidget):
         for r, (name, entry) in enumerate(rows):
             ok, detail = self._unpack(entry)
             state = QTableWidgetItem("OK" if ok else "Missing")
-            if not ok:
-                state.setForeground(Qt.red)
+            state.setForeground(QColor("#4ADE80") if ok else QColor("#F87171"))
             self.status_table.setItem(r, 0, QTableWidgetItem(name))
             self.status_table.setItem(r, 1, state)
             self.status_table.setItem(r, 2, QTableWidgetItem(str(detail)))
@@ -260,7 +259,33 @@ class ToolsTab(QWidget):
         if isinstance(entry, (tuple, list)):
             return bool(entry[0]), (entry[1] if len(entry) > 1 else "")
         if isinstance(entry, dict):
-            return bool(entry.get("ok")), str(entry.get("detail", entry))
+            ok = bool(entry.get("ok") or entry.get("available") or entry.get("reachable"))
+            if "free_mib" in entry:
+                detail = (
+                    f"{entry.get('name', 'GPU')} — {entry.get('free_mib', 0)} / {entry.get('total_mib', 0)} MiB free"
+                    if ok
+                    else "No CUDA GPU detected"
+                )
+            elif "reachable" in entry:
+                detail = (
+                    f"Reachable ({len(entry.get('models') or [])} models)"
+                    if ok
+                    else str(entry.get("error") or "Unreachable")
+                )
+            elif "has_torch" in entry:
+                detail = (
+                    f"{entry.get('path', '')} "
+                    f"(torch={entry.get('has_torch')}, rasterizer={entry.get('has_rasterizer')}, xatlas={entry.get('has_xatlas')})"
+                )
+            elif "commit" in entry:
+                detail = f"commit {entry['commit']} ({entry.get('path', '')})"
+            elif "version" in entry:
+                detail = f"{entry['version']} ({entry.get('path', '')})"
+            elif "path" in entry:
+                detail = str(entry["path"])
+            else:
+                detail = str(entry.get("detail", entry))
+            return ok, detail
         return True, str(entry)
 
     # -------------------------------------------------------------- actions
