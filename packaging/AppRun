@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+export APPDIR="$HERE"
+export PATH="$HERE/usr/bin:$PATH"
+export PYTHONPATH="$HERE/usr/lib/console-forge${PYTHONPATH:+:$PYTHONPATH}"
+exec "$HERE/usr/venv/bin/python" -m console_forge "$@"

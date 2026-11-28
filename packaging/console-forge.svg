@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="ConsoleForge">
+  <!-- Dark slate rounded background -->
+  <rect x="8" y="8" width="240" height="240" rx="52" ry="52" fill="#161820"/>
+  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="51.25" ry="51.25" fill="none" stroke="#2A2E3C" stroke-width="1.5"/>
+
+  <!-- Isometric cube: subtle face shading -->
+  <g stroke="none">
+    <path d="M128 62 L188.6 97 L128 132 L67.4 97 Z" fill="#4A9EFF" fill-opacity="0.16"/>
+    <path d="M67.4 97 L128 132 L128 202 L67.4 167 Z" fill="#4A9EFF" fill-opacity="0.10"/>
+    <path d="M188.6 97 L188.6 167 L128 202 L128 132 Z" fill="#4A9EFF" fill-opacity="0.06"/>
+  </g>
+
+  <!-- Isometric cube outline -->
+  <g fill="none" stroke="#4A9EFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M128 62 L188.6 97 L188.6 167 L128 202 L67.4 167 L67.4 97 Z"/>
+    <path d="M67.4 97 L128 132 L188.6 97"/>
+    <path d="M128 132 L128 202"/>
+  </g>
+
+  <!-- Cartridge slot accent centered on the top face -->
+  <path d="M140.7 83.4 L151.6 89.7 L115.3 110.7 L104.4 104.4 Z" fill="#EAECEF"/>
+  <path d="M139.2 88.1 L143.5 90.5 L116.8 105.9 L112.6 103.5 Z" fill="#161820" fill-opacity="0.4"/>
+</svg>

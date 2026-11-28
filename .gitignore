@@ -1,0 +1,10 @@
+# Build artifacts
+build/
+dist/
+*.AppImage
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

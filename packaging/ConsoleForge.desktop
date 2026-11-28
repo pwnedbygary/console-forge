@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ConsoleForge
+Comment=Generate watertight, textured 3D retro console GLBs from reference views
+Exec=AppRun
+Icon=console-forge
+Categories=Graphics;3DGraphics;Development;
+Terminal=false
