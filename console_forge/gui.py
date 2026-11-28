@@ -370,12 +370,12 @@ class MainWindow(QMainWindow):
         lay.addStretch(1)
         for text, slot in (("Refresh VRAM", self.refresh_vram),
                            ("Unload PolyStrata",
-                            lambda on_log=None: self.run_tool(
-                                lambda: unload_polystrata(self.cfg.polystrata_url, on_log=on_log),
+                            lambda _checked=False: self.run_tool(
+                                lambda on_log=None: unload_polystrata(self.cfg.polystrata_url, on_log=on_log),
                                 "Unload PolyStrata")),
                            ("Reload PolyStrata",
-                            lambda on_log=None: self.run_tool(
-                                lambda: reload_polystrata(self.cfg.polystrata_url, on_log=on_log),
+                            lambda _checked=False: self.run_tool(
+                                lambda on_log=None: reload_polystrata(self.cfg.polystrata_url, on_log=on_log),
                                 "Reload PolyStrata"))):
             lay.addWidget(self._btn(text, slot))
         self.vram_label = QLabel("GPU: -- / -- MiB free")
