@@ -14,6 +14,7 @@ FIELD = "#131622"
 
 _QSS = """
 QMainWindow, QWidget { background: #11131C; color: #E6EAF5; font-size: 13px; }
+QLabel, QCheckBox { background: transparent; }
 QFrame#card { background: #181B28; border: 1px solid #272C40; border-radius: 12px; }
 QLabel#sectionTitle { background: transparent; color: #8E97B2; font-size: 11px;
   font-weight: 700; letter-spacing: 0.8px; }
@@ -56,6 +57,8 @@ QScrollBar:horizontal { height: 8px; background: transparent; margin: 0; }
 QScrollBar::handle:horizontal { background: #272C40; border-radius: 4px; min-width: 24px; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; background: none; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QAbstractItemView QLineEdit { padding: 0px 4px; border-radius: 2px; }
+QFileDialog QTreeView, QFileDialog QListView { background: #131622; color: #E6EAF5; }
 """
 
 

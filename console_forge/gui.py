@@ -369,8 +369,14 @@ class MainWindow(QMainWindow):
         lay.addWidget(subtitle)
         lay.addStretch(1)
         for text, slot in (("Refresh VRAM", self.refresh_vram),
-                           ("Unload PolyStrata", lambda: self.run_tool(unload_polystrata, "Unload PolyStrata")),
-                           ("Reload PolyStrata", lambda: self.run_tool(reload_polystrata, "Reload PolyStrata"))):
+                           ("Unload PolyStrata",
+                            lambda on_log=None: self.run_tool(
+                                lambda: unload_polystrata(self.cfg.polystrata_url, on_log=on_log),
+                                "Unload PolyStrata")),
+                           ("Reload PolyStrata",
+                            lambda on_log=None: self.run_tool(
+                                lambda: reload_polystrata(self.cfg.polystrata_url, on_log=on_log),
+                                "Reload PolyStrata"))):
             lay.addWidget(self._btn(text, slot))
         self.vram_label = QLabel("GPU: -- / -- MiB free")
         self.vram_label.setObjectName("vramPill")
@@ -419,23 +425,10 @@ class MainWindow(QMainWindow):
             self.vram_label.setText(f"GPU: {int(free)} / {int(total)} MiB free")
 
     def run_tool(self, func, name: str) -> None:
-        worker = None
-        for args in ((func, name), (func,), (name,)):
-            try:
-                worker = ToolActionWorker(*args)
-                break
-            except TypeError:
-                continue
-        if worker is None:
-            self.generate_tab.log(f"{name}: unable to start worker")
-            return
-        for attr in ("log", "message"):
-            signal = getattr(worker, attr, None)
-            if signal is not None:
-                signal.connect(lambda msg, n=name: self.generate_tab.log(f"[{n}] {msg}"))
-        done = getattr(worker, "finished_action", None) or getattr(worker, "finished_result", None)
-        if done is not None:
-            done.connect(lambda *a, n=name: self.generate_tab.log(f"[{n}] done"))
+        worker = ToolActionWorker(func)
+        worker.log_line.connect(lambda msg, n=name: self.generate_tab.log(f"[{n}] {msg}"))
+        worker.finished_ok.connect(lambda ok, msg, n=name: (self.generate_tab.log(f"[{n}] {'OK' if ok else 'FAILED'}: {msg}"),
+                                                            self.refresh_vram()))
         worker.finished.connect(lambda *a, w=worker: self._actions.remove(w) if w in self._actions else None)
         self._actions.append(worker)
         self.generate_tab.log(f"[{name}] running...")
