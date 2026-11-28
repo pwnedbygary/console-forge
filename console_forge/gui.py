@@ -5,10 +5,10 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QImage, QPalette, QPixmap
+from PySide6.QtGui import QDesktopServices, QFont, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-    QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit,
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit,
     QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QTabWidget,
     QVBoxLayout, QWidget,
 )
@@ -16,50 +16,12 @@ from PySide6.QtWidgets import (
 from console_forge.config import Settings, load_settings
 from console_forge.engine import JobConfig, JobResult
 from console_forge.gui_tabs import PipelineWorker, ToolActionWorker, ToolsTab
+from console_forge.theme import apply_dark_theme, make_card
 from console_forge.tools_manager import get_gpu_vram, reload_polystrata, unload_polystrata
 
 REF_KEYS = ("front", "back", "left", "right", "top")
 REF_LABELS = {"front": "Front", "back": "Back", "left": "Left", "right": "Right", "top": "Top"}
 THUMB = 56
-
-
-def apply_dark_theme(app: QApplication) -> QApplication:
-    """Fusion style + dark slate palette."""
-    app.setStyle("Fusion")
-    win, base, text, accent = QColor("#161820"), QColor("#1E222E"), QColor("#EAECEF"), QColor("#4A9EFF")
-    pal = QPalette()
-    pal.setColor(QPalette.Window, win)
-    pal.setColor(QPalette.WindowText, text)
-    pal.setColor(QPalette.Base, base)
-    pal.setColor(QPalette.AlternateBase, QColor("#232838"))
-    pal.setColor(QPalette.ToolTipBase, base)
-    pal.setColor(QPalette.ToolTipText, text)
-    pal.setColor(QPalette.Text, text)
-    pal.setColor(QPalette.Button, QColor("#232838"))
-    pal.setColor(QPalette.ButtonText, text)
-    pal.setColor(QPalette.BrightText, QColor("#FF6B6B"))
-    pal.setColor(QPalette.Link, accent)
-    pal.setColor(QPalette.Highlight, accent)
-    pal.setColor(QPalette.HighlightedText, QColor("#0B0D12"))
-    pal.setColor(QPalette.PlaceholderText, QColor("#7C8496"))
-    dim = QColor("#6A7284")
-    dim.setAlpha(150)
-    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
-        pal.setColor(QPalette.Disabled, role, dim)
-    app.setPalette(pal)
-    app.setStyleSheet(
-        "QGroupBox{border:1px solid #2C3242;border-radius:6px;margin-top:10px;padding:6px;font-weight:600}"
-        "QGroupBox::title{subcontrol-origin:margin;left:8px;padding:0 4px;color:#4A9EFF}"
-        "QLineEdit,QSpinBox,QDoubleSpinBox,QComboBox,QPlainTextEdit{background:#1E222E;"
-        "border:1px solid #2C3242;border-radius:4px;padding:3px;selection-background-color:#4A9EFF}"
-        "QPushButton{background:#232838;border:1px solid #2C3242;border-radius:4px;padding:5px 10px}"
-        "QPushButton:hover{border-color:#4A9EFF}QPushButton:disabled{color:#6A7284}"
-        "QProgressBar{border:1px solid #2C3242;border-radius:4px;text-align:center;background:#1E222E}"
-        "QProgressBar::chunk{background:#4A9EFF;border-radius:3px}"
-        "QTabBar::tab{background:#1B1F2A;padding:6px 14px;border:1px solid #2C3242}"
-        "QTabBar::tab:selected{background:#1E222E;color:#4A9EFF}"
-    )
-    return app
 
 
 class GenerateTab(QWidget):
@@ -90,9 +52,8 @@ class GenerateTab(QWidget):
         scroll.setMinimumWidth(430)
         return scroll
 
-    def _references_box(self) -> QGroupBox:
-        box = QGroupBox("References")
-        grid = QVBoxLayout(box)
+    def _references_box(self) -> QFrame:
+        card, grid = make_card("References")
         bar = QHBoxLayout()
         bar.addWidget(self._btn("Load Folder...", self.load_folder))
         bar.addWidget(self._btn("Mirror Left -> Canonical", self.mirror_left))
@@ -115,11 +76,12 @@ class GenerateTab(QWidget):
             row.addWidget(browse)
             row.addWidget(thumb)
             grid.addLayout(row)
-        return box
+        return card
 
-    def _parameters_box(self) -> QGroupBox:
-        box = QGroupBox("Parameters")
-        form = QFormLayout(box)
+    def _parameters_box(self) -> QFrame:
+        card, grid = make_card("Parameters")
+        form = QFormLayout()
+        grid.addLayout(form)
         cfg = self.cfg
         self.console_id = QLineEdit(str(getattr(cfg, "console_id", "") or ""))
         self.width = QDoubleSpinBox()
@@ -165,17 +127,19 @@ class GenerateTab(QWidget):
             ("", self.import_phobos), ("Credit", self.credit),
         ):
             form.addRow(label, w)
-        return box
+        return card
 
     def _action_row(self) -> QHBoxLayout:
         row = QHBoxLayout()
         self.generate_btn = self._btn("Generate 3D Console", self.generate)
-        self.generate_btn.setStyleSheet("font-weight:700;")
+        self.generate_btn.setObjectName("primaryBtn")
         self.cancel_btn = self._btn("Cancel", self.cancel)
+        self.cancel_btn.setObjectName("dangerBtn")
         self.cancel_btn.setEnabled(False)
         self.progress = QProgressBar()
         self.progress.setRange(0, 5)
         self.progress.setValue(0)
+        self.progress.setTextVisible(False)
         self.stage_label = QLabel("Idle")
         self.stage_label.setMinimumWidth(140)
         row.addWidget(self.generate_btn)
@@ -187,16 +151,14 @@ class GenerateTab(QWidget):
     # ---------------- right column ----------------
     def _build_right(self) -> QSplitter:
         split = QSplitter(Qt.Vertical)
-        box = QGroupBox("Contact Sheet Preview")
-        lay = QVBoxLayout(box)
+        box, lay = make_card("Contact Sheet Preview")
         self.preview = QLabel("No preview yet")
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setMinimumHeight(240)
         self.preview.setStyleSheet("background:#12141C;border:1px solid #2C3242;border-radius:6px;color:#7C8496;")
         lay.addWidget(self.preview, 1)
         lay.addWidget(self._btn("Open Output Folder", self.open_output))
-        log_box = QGroupBox("Live Log")
-        log_lay = QVBoxLayout(log_box)
+        log_box, log_lay = make_card("Live Log")
         self.log_view = QPlainTextEdit()
         self.log_view.setReadOnly(True)
         font = QFont("DejaVu Sans Mono")
@@ -381,7 +343,8 @@ class MainWindow(QMainWindow):
         self._actions: list = []
         root = QWidget()
         lay = QVBoxLayout(root)
-        lay.setContentsMargins(8, 8, 8, 0)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
         lay.addWidget(self._top_bar())
         self.tabs = QTabWidget()
         self.generate_tab = GenerateTab(self.cfg)
@@ -392,6 +355,7 @@ class MainWindow(QMainWindow):
         if changed is not None:
             changed.connect(self._on_settings_changed)
         lay.addWidget(self.tabs, 1)
+        lay.addWidget(self._status_bar())
         self.setCentralWidget(root)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh_vram)
@@ -399,16 +363,38 @@ class MainWindow(QMainWindow):
         self.refresh_vram()
 
     def _top_bar(self) -> QWidget:
-        bar = QWidget()
+        bar = QFrame()
+        bar.setObjectName("headerBar")
         lay = QHBoxLayout(bar)
-        lay.setContentsMargins(0, 0, 0, 0)
-        self.vram_label = QLabel("GPU: -- / -- MiB free")
-        lay.addWidget(self.vram_label)
+        lay.setContentsMargins(16, 10, 16, 10)
+        lay.setSpacing(10)
+        title = QLabel("ConsoleForge")
+        title.setStyleSheet("font-size: 16px; font-weight: 700; color: #E6EAF5;")
+        lay.addWidget(title)
+        subtitle = QLabel("v0.1.0")
+        subtitle.setStyleSheet("font-size: 11px; color: #8E97B2;")
+        lay.addWidget(subtitle)
         lay.addStretch(1)
         for text, slot in (("Refresh VRAM", self.refresh_vram),
                            ("Unload PolyStrata", lambda: self.run_tool(unload_polystrata, "Unload PolyStrata")),
                            ("Reload PolyStrata", lambda: self.run_tool(reload_polystrata, "Reload PolyStrata"))):
             lay.addWidget(self._btn(text, slot))
+        self.vram_label = QLabel("GPU: -- / -- MiB free")
+        self.vram_label.setObjectName("vramPill")
+        lay.addWidget(self.vram_label)
+        return bar
+
+    def _status_bar(self) -> QWidget:
+        bar = QFrame()
+        bar.setObjectName("statusBar")
+        bar.setFixedHeight(28)
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(16, 0, 16, 0)
+        lay.setSpacing(0)
+        status = QLabel("● Ready  |  Hunyuan3D-2mv + Paint + Blender")
+        status.setStyleSheet("font-size: 11px; color: #8E97B2;")
+        lay.addWidget(status)
+        lay.addStretch(1)
         return bar
 
     def _btn(self, text: str, slot) -> QPushButton:

@@ -10,7 +10,7 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
-    QGroupBox,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from .config import Settings, save_settings
 from .engine import JobConfig, JobResult, run_pipeline
+from .theme import make_card
 from .tools_manager import (
     check_updates,
     download_or_update_models,
@@ -107,9 +108,10 @@ class ToolsTab(QWidget):
         self.refresh_status()
 
     # ------------------------------------------------------------- builders
-    def _build_settings_group(self) -> QGroupBox:
-        box = QGroupBox("Paths && Settings")
-        form = QFormLayout(box)
+    def _build_settings_group(self) -> QFrame:
+        card, card_layout = make_card("Paths & Settings")
+        form = QFormLayout()
+        card_layout.addLayout(form)
 
         self.data_dir_edit = QLineEdit(self.cfg.data_dir)
         form.addRow("Data Directory:", self._row(self.data_dir_edit, self._button("Browse...", self._browse_data_dir)))
@@ -130,23 +132,28 @@ class ToolsTab(QWidget):
         self.phobos_edit = QLineEdit(self.cfg.phobos_repo)
         form.addRow("Phobos Repo:", self._row(self.phobos_edit, self._button("Browse...", self._browse_phobos)))
 
-        form.addRow("", self._button("Save Settings", self._save_settings))
-        return box
+        save_btn = self._button("Save Settings", self._save_settings)
+        save_btn.setObjectName("primaryBtn")
+        form.addRow("", save_btn)
+        return card
 
-    def _build_status_group(self) -> QGroupBox:
-        box = QGroupBox("Components")
-        layout = QVBoxLayout(box)
+    def _build_status_group(self) -> QFrame:
+        card, card_layout = make_card("Components")
         self.status_table = QTableWidget(0, 3)
         self.status_table.setHorizontalHeaderLabels(["Component", "Status", "Details"])
+        self.status_table.setShowGrid(False)
+        self.status_table.setAlternatingRowColors(True)
+        self.status_table.verticalHeader().setDefaultSectionSize(34)
         self.status_table.verticalHeader().setVisible(False)
+        self.status_table.setFocusPolicy(Qt.NoFocus)
         self.status_table.setSelectionBehavior(QTableWidget.SelectRows)
         self.status_table.setEditTriggers(QTableWidget.NoEditTriggers)
         header = self.status_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(2, QHeaderView.Stretch)
-        layout.addWidget(self.status_table)
-        return box
+        card_layout.addWidget(self.status_table)
+        return card
 
     def _build_actions_row(self) -> QHBoxLayout:
         self.btn_refresh = self._button("Refresh Status", self.refresh_status)
@@ -246,8 +253,8 @@ class ToolsTab(QWidget):
         self.status_table.setRowCount(len(rows))
         for r, (name, entry) in enumerate(rows):
             ok, detail = self._unpack(entry)
-            state = QTableWidgetItem("OK" if ok else "Missing")
-            state.setForeground(QColor("#4ADE80") if ok else QColor("#F87171"))
+            state = QTableWidgetItem("● OK" if ok else "● Missing")
+            state.setForeground(QColor("#A6E3A1") if ok else QColor("#F37D8B"))
             self.status_table.setItem(r, 0, QTableWidgetItem(name))
             self.status_table.setItem(r, 1, state)
             self.status_table.setItem(r, 2, QTableWidgetItem(str(detail)))
