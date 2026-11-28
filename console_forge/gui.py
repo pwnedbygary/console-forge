@@ -250,29 +250,25 @@ class GenerateTab(QWidget):
 
     # ---------------- run ----------------
     def job_config(self) -> JobConfig:
-        values = {
-            "console_id": self.console_id.text().strip(),
-            "references": {k: self.ref_edits[k].text().strip() for k in REF_KEYS},
-            "width_m": self.width.value(),
-            "center_mode": self.center_mode.currentText(),
-            "target_tris": self.target_tris.value(),
-            "steps": self.steps.value(),
-            "guidance": self.guidance.value(),
-            "skip_delight": self.skip_delight.isChecked(),
-            "sharpen": self.sharpen.value(),
-            "skip_shape": self.skip_shape.isChecked(),
-            "output_dir": self.output_dir.text().strip(),
-            "import_to_phobos": self.import_phobos.isChecked(),
-            "credit": self.credit.text().strip(),
-        }
-        try:
-            return JobConfig(**values)
-        except TypeError:
-            job = JobConfig()
-            for key, val in values.items():
-                if hasattr(job, key):
-                    setattr(job, key, val)
-            return job
+        return JobConfig(
+            name=self.console_id.text().strip() or "console",
+            front=self.ref_edits["front"].text().strip(),
+            back=self.ref_edits["back"].text().strip(),
+            left=self.ref_edits["left"].text().strip(),
+            top=self.ref_edits["top"].text().strip(),
+            right=self.ref_edits["right"].text().strip(),
+            width=self.width.value(),
+            center_mode=self.center_mode.currentText(),
+            target_tris=self.target_tris.value(),
+            steps=self.steps.value(),
+            guidance_scale=self.guidance.value(),
+            skip_delight=self.skip_delight.isChecked(),
+            sharpen=self.sharpen.value(),
+            skip_shape=self.skip_shape.isChecked(),
+            out_dir=self.output_dir.text().strip(),
+            import_phobos=self.import_phobos.isChecked(),
+            credit=self.credit.text().strip() or JobConfig.credit,
+        )
 
     def generate(self) -> None:
         if self.worker is not None:
@@ -282,27 +278,24 @@ class GenerateTab(QWidget):
         self.stage_label.setText("Starting...")
         self.generate_btn.setEnabled(False)
         self.cancel_btn.setEnabled(True)
-        self.log(f"Queued job: {getattr(job, 'console_id', 'console')}")
+        self.log(f"Queued job: {job.name}")
         worker = PipelineWorker(job, self.cfg)
-        for name, slot in (("log", self.log), ("stage", self._on_stage),
-                           ("progress", self._on_progress), ("finished_result", self._on_result)):
-            signal = getattr(worker, name, None)
-            if signal is not None:
-                signal.connect(slot)
+        worker.log_line.connect(self.log)
+        worker.stage_changed.connect(self._on_stage)
+        worker.finished_result.connect(self._on_result)
         worker.finished.connect(self._on_finished)
         self.worker = worker
         worker.start()
 
-    def _on_stage(self, stage, value=None) -> None:
-        self.stage_label.setText(str(stage))
-        if isinstance(value, int):
-            self._on_progress(value)
+    def _on_stage(self, idx: int, total: int, label: str) -> None:
+        self.progress.setMaximum(max(1, total))
+        self.progress.setValue(idx)
+        self.stage_label.setText(f"[{idx}/{total}] {label}")
 
-    def _on_progress(self, value: int) -> None:
-        self.progress.setValue(max(0, min(5, int(value))))
-
-    def _on_result(self, res: JobResult) -> None:
-        self.log(f"Done: {getattr(res, 'status', 'finished')}")
+    def _on_result(self, res: JobResult | None) -> None:
+        if res is None:
+            return
+        self.log("Done: " + (res.painted_glb if res.ok else "failed"))
         sheet = getattr(res, "contact_sheet", None)
         if sheet and Path(sheet).is_file():
             self.preview.setPixmap(QPixmap(str(sheet)).scaled(
