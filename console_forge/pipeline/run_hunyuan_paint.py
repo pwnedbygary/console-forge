@@ -82,6 +82,18 @@ def main() -> None:
         help="sharpness factor applied to the embedded texture after resizing to --max-tex "
         "(1.0 disables)",
     )
+    ap.add_argument(
+        "--metallic",
+        type=float,
+        default=0.0,
+        help="glTF PBR metallicFactor (0.0=plastic, 1.0=bare metal)",
+    )
+    ap.add_argument(
+        "--roughness",
+        type=float,
+        default=0.48,
+        help="glTF PBR roughnessFactor (0.05=glossy, 0.48=satin plastic, 0.90=matte)",
+    )
     args = ap.parse_args()
 
     from huggingface_hub import snapshot_download
@@ -145,7 +157,15 @@ def main() -> None:
 
     out = Path(args.out_glb)
     out.parent.mkdir(parents=True, exist_ok=True)
-    textured.export(str(out))
+
+    _ = textured.vertex_normals
+    mat = textured.visual.material
+    if hasattr(mat, "metallicFactor"):
+        mat.metallicFactor = args.metallic
+    if hasattr(mat, "roughnessFactor"):
+        mat.roughnessFactor = args.roughness
+
+    textured.export(str(out), include_normals=True)
 
     dt = time.time() - t0
     peak = torch.cuda.max_memory_allocated() / 1048576

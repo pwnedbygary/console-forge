@@ -39,6 +39,8 @@ class JobConfig:
     guidance_scale: float = 6.0
     skip_delight: bool = False
     sharpen: float = 1.15
+    metallic: float = 0.0
+    roughness: float = 0.48
     skip_shape: bool = False
     out_dir: str = ""
     import_phobos: bool = False
@@ -203,7 +205,7 @@ def run_pipeline(job: JobConfig, cfg: Settings, on_log: Optional[LogFn] = None,
         _require_vram()
         paint_cmd = [env_py, pdir / "run_hunyuan_paint.py", "--mesh", clean_glb, "--image", refs["front"],
                      "--out-glb", painted_glb, "--render-size", 1024, "--tex-size", 1024, "--max-tex", 512,
-                     "--sharpen", job.sharpen]
+                     "--sharpen", job.sharpen, "--metallic", job.metallic, "--roughness", job.roughness]
         if job.skip_delight:
             paint_cmd.append("--skip-delight")
         _run_stage(paint_cmd, env, log, cancel_event)

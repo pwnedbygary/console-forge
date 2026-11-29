@@ -9,7 +9,7 @@ from PySide6.QtGui import QDesktopServices, QFont, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit,
-    QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QTabWidget,
+    QProgressBar, QPushButton, QScrollArea, QSlider, QSpinBox, QSplitter, QTabWidget,
     QVBoxLayout, QWidget,
 )
 
@@ -109,6 +109,28 @@ class GenerateTab(QWidget):
         self.sharpen.setRange(0.0, 4.0)
         self.sharpen.setSingleStep(0.05)
         self.sharpen.setValue(float(getattr(cfg, "sharpen", 1.15) or 1.15))
+        self.metallic = QDoubleSpinBox()
+        self.metallic.setRange(0.00, 1.00)
+        self.metallic.setDecimals(2)
+        self.metallic.setSingleStep(0.05)
+        self.metallic.setValue(float(getattr(cfg, "metallic", 0.00) or 0.00))
+        self.metallic_slider = QSlider(Qt.Horizontal)
+        self.metallic_slider.setRange(0, 100)
+        self.metallic_slider.setValue(int(round(self.metallic.value() * 100)))
+        self.metallic_slider.setToolTip("glTF PBR Metallic Factor (0.0 = plastic/dielectric with full diffuse lighting; 1.0 = bare metal, IBL reflections only — looks very dark on plastics)")
+        self.metallic.setToolTip(self.metallic_slider.toolTip())
+        self.roughness = QDoubleSpinBox()
+        self.roughness.setRange(0.05, 1.00)
+        self.roughness.setDecimals(2)
+        self.roughness.setSingleStep(0.05)
+        self.roughness.setValue(float(getattr(cfg, "roughness", 0.48) or 0.48))
+        self.roughness_slider = QSlider(Qt.Horizontal)
+        self.roughness_slider.setRange(5, 100)
+        self.roughness_slider.setValue(int(round(self.roughness.value() * 100)))
+        self.roughness_slider.setToolTip("glTF PBR Roughness Factor (0.05 = glossy piano black; 0.45–0.55 = satin retro console plastic; 0.90+ = chalky matte)")
+        self.roughness.setToolTip(self.roughness_slider.toolTip())
+        self._wire_slider(self.metallic, self.metallic_slider)
+        self._wire_slider(self.roughness, self.roughness_slider)
         self.skip_shape = QCheckBox("Skip shape refinement")
         self.skip_shape.setChecked(bool(getattr(cfg, "skip_shape", False)))
         self.output_dir = QLineEdit(str(getattr(cfg, "output_dir", "outputs") or "outputs"))
@@ -118,11 +140,18 @@ class GenerateTab(QWidget):
         self.import_phobos = QCheckBox("Import to Phobos")
         self.import_phobos.setChecked(bool(getattr(cfg, "import_to_phobos", False)))
         self.credit = QLineEdit(str(getattr(cfg, "credit", "") or ""))
+        metallic_row = QHBoxLayout()
+        metallic_row.addWidget(self.metallic_slider, 1)
+        metallic_row.addWidget(self.metallic)
+        roughness_row = QHBoxLayout()
+        roughness_row.addWidget(self.roughness_slider, 1)
+        roughness_row.addWidget(self.roughness)
         for label, w in (
             ("Console ID", self.console_id), ("Width (m)", self.width),
             ("Center Mode", self.center_mode), ("Target Tris", self.target_tris),
             ("Steps", self.steps), ("Guidance", self.guidance),
             ("Skip Delight", self.skip_delight), ("Sharpen", self.sharpen),
+            ("Metallic", metallic_row), ("Roughness", roughness_row),
             ("Skip Shape", self.skip_shape), ("Output Dir", out_row),
             ("", self.import_phobos), ("Credit", self.credit),
         ):
@@ -177,6 +206,21 @@ class GenerateTab(QWidget):
         btn = QPushButton(text)
         btn.clicked.connect(slot)
         return btn
+
+    def _wire_slider(self, spin: QDoubleSpinBox, slider: QSlider) -> None:
+        """Keep a QDoubleSpinBox (0.0-1.0) and a QSlider (0-100) in sync."""
+        def on_spin(value: float) -> None:
+            slider.blockSignals(True)
+            slider.setValue(int(round(value * 100)))
+            slider.blockSignals(False)
+
+        def on_slider(value: int) -> None:
+            spin.blockSignals(True)
+            spin.setValue(value / 100.0)
+            spin.blockSignals(False)
+
+        spin.valueChanged.connect(on_spin)
+        slider.valueChanged.connect(on_slider)
 
     def log(self, msg: str) -> None:
         self.log_view.appendPlainText(str(msg))
@@ -264,6 +308,8 @@ class GenerateTab(QWidget):
             guidance_scale=self.guidance.value(),
             skip_delight=self.skip_delight.isChecked(),
             sharpen=self.sharpen.value(),
+            metallic=self.metallic.value(),
+            roughness=self.roughness.value(),
             skip_shape=self.skip_shape.isChecked(),
             out_dir=self.output_dir.text().strip(),
             import_phobos=self.import_phobos.isChecked(),

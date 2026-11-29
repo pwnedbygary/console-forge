@@ -31,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     gen.add_argument("--guidance-scale", type=float, default=6.0)
     gen.add_argument("--skip-delight", action="store_true")
     gen.add_argument("--sharpen", type=float, default=1.15)
+    gen.add_argument("--metallic", type=float, default=0.0)
+    gen.add_argument("--roughness", type=float, default=0.48)
     gen.add_argument("--skip-shape", action="store_true")
     gen.add_argument("--out-dir", default="", help="Output directory override.")
     gen.add_argument("--import-phobos", action="store_true", help="Import result into Phobos.")
@@ -82,6 +84,8 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         guidance_scale=args.guidance_scale,
         skip_delight=args.skip_delight,
         sharpen=args.sharpen,
+        metallic=args.metallic,
+        roughness=args.roughness,
         skip_shape=args.skip_shape,
         out_dir=args.out_dir,
         import_phobos=args.import_phobos,
