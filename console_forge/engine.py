@@ -173,7 +173,7 @@ def run_pipeline(job: JobConfig, cfg: Settings, on_log: Optional[LogFn] = None,
         else:
             _require_vram()
             batch = out_dir / f"{job.name}_batch.json"
-            entry = {"name": job.name, "output": str(raw_glb), **refs}
+            entry = {"name": job.name, "out_glb": str(raw_glb), **refs}
             batch.write_text(json.dumps([entry], indent=2), encoding="utf-8")
             _run_stage([env_py, pdir / "run_hunyuan_mv.py", "--batch-json", batch,
                         "--steps", job.steps, "--guidance-scale", job.guidance_scale], env, log, cancel_event)
