@@ -1,0 +1,60 @@
+name: Build AppImage
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-appimage:
+    name: build-appimage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install rsync
+        run: sudo apt-get update && sudo apt-get install -y rsync
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install standalone Python 3.11
+        run: |
+          uv python install 3.11
+          PY_DIR="$(dirname "$(dirname "$(uv python find 3.11)")")"
+          echo "PY_SRC=$PY_DIR" >> "$GITHUB_ENV"
+          echo "Python base directory: $PY_DIR"
+
+      - name: Download appimagetool
+        run: |
+          curl -L -o appimagetool-x86_64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+          echo "APPIMAGETOOL=$GITHUB_WORKSPACE/appimagetool-x86_64.AppImage" >> "$GITHUB_ENV"
+
+      - name: Build AppImage
+        run: UV="$(which uv)" bash packaging/build_appimage.sh
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConsoleForge-x86_64.AppImage
+          path: dist/ConsoleForge-x86_64.AppImage
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/ConsoleForge-x86_64.AppImage
