@@ -33,9 +33,9 @@ jobs:
       - name: Install standalone Python 3.11
         run: |
           uv python install 3.11
-          PY_DIR="$(dirname "$(dirname "$(uv python find 3.11)")")"
-          echo "PY_SRC=$PY_DIR" >> "$GITHUB_ENV"
-          echo "Python base directory: $PY_DIR"
+          PY_BIN="$(readlink -f "$(uv python find 3.11)")"
+          echo "PY_SRC=$(dirname "$(dirname "$PY_BIN")")" >> "$GITHUB_ENV"
+          echo "Python base directory: $(dirname "$(dirname "$PY_BIN")")"
 
       - name: Download appimagetool
         run: |
