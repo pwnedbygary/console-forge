@@ -45,7 +45,7 @@ jobs:
           echo "APPIMAGETOOL=$GITHUB_WORKSPACE/appimagetool-x86_64.AppImage" >> "$GITHUB_ENV"
 
       - name: Build AppImage
-        run: UV="$(which uv)" bash packaging/build_appimage.sh
+        run: UV="$(which uv)" UV_CACHE_DIR="${{ runner.temp }}/uv-cache" bash packaging/build_appimage.sh
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v4

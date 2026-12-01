@@ -5,7 +5,14 @@ UV="${UV:-/home/garyb/Mounts/Hot Stick/.mcp-scratch/bin/uv}"
 if [ ! -x "$UV" ]; then UV="$(command -v uv)"; fi
 PY_SRC="${PY_SRC:-/home/garyb/Mounts/Hot Stick/.mcp-scratch/3d-pipeline/uv-python/cpython-3.11.18-linux-x86_64-gnu}"
 APPIMAGETOOL="${APPIMAGETOOL:-/home/garyb/Mounts/Hot Stick/.mcp-scratch/bin/appimagetool-x86_64.AppImage}"
-export UV_CACHE_DIR="${UV_CACHE_DIR:-/home/garyb/Mounts/Hot Stick/.mcp-scratch/3d-pipeline/uv-cache}"
+if [ -z "${UV_CACHE_DIR:-}" ]; then
+  if [ -d "/home/garyb/Mounts/Hot Stick/.mcp-scratch/3d-pipeline" ]; then
+    UV_CACHE_DIR="/home/garyb/Mounts/Hot Stick/.mcp-scratch/3d-pipeline/uv-cache"
+  else
+    UV_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/uv"
+  fi
+fi
+export UV_CACHE_DIR
 
 APPDIR="$ROOT/build/AppDir"
 rm -rf "$APPDIR"
