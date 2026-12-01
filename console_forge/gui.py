@@ -9,7 +9,7 @@ from PySide6.QtGui import QDesktopServices, QFont, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit,
-    QProgressBar, QPushButton, QScrollArea, QSlider, QSpinBox, QSplitter, QTabWidget,
+    QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox, QSplitter, QTabWidget,
     QVBoxLayout, QWidget,
 )
 
@@ -192,6 +192,8 @@ class GenerateTab(QWidget):
         self.preview = QLabel("No preview yet")
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setMinimumHeight(240)
+        self.preview.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        self._preview_pm: QPixmap | None = None
         self.preview.setStyleSheet("background:#12141C;border:1px solid #2C3242;border-radius:6px;color:#7C8496;")
         lay.addWidget(self.preview, 1)
         lay.addWidget(self._btn("Open Output Folder", self.open_output))
@@ -354,8 +356,10 @@ class GenerateTab(QWidget):
         self.log("Done: " + (res.painted_glb if res.ok else "failed"))
         sheet = getattr(res, "contact_sheet", None)
         if sheet and Path(sheet).is_file():
-            self.preview.setPixmap(QPixmap(str(sheet)).scaled(
-                self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            pm = QPixmap(str(sheet))
+            if not pm.isNull():
+                self._preview_pm = pm
+                self._fit_preview()
         err = getattr(res, "error", None)
         if err:
             self.log(f"Error: {err}")
@@ -374,11 +378,16 @@ class GenerateTab(QWidget):
             self.log("Cancel requested...")
             self.stage_label.setText("Cancelling...")
 
+    def _fit_preview(self) -> None:
+        if self._preview_pm is not None and not self._preview_pm.isNull():
+            rect = self.preview.contentsRect().size()
+            if rect.width() > 4 and rect.height() > 4:
+                self.preview.setPixmap(self._preview_pm.scaled(
+                    rect, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
     def resizeEvent(self, event) -> None:  # keep preview fitted
         super().resizeEvent(event)
-        pm = self.preview.pixmap()
-        if pm is not None and not pm.isNull():
-            self.preview.setPixmap(pm.scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self._fit_preview()
 
 
 class MainWindow(QMainWindow):
