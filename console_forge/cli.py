@@ -26,7 +26,10 @@ def build_parser() -> argparse.ArgumentParser:
     gen.add_argument("--right", default=None, help="Right reference image.")
     gen.add_argument("--width", type=float, required=True, help="Target real-world width.")
     gen.add_argument("--center-mode", choices=["bottom", "center"], default="bottom")
-    gen.add_argument("--target-tris", type=int, default=12500)
+    gen.add_argument("--target-tris", type=int, default=25000)
+    gen.add_argument("--max-tex", type=int, default=1024, help="Maximum painted texture resolution.")
+    gen.add_argument("--sharp-angle", type=float, default=35.0, help="Angle threshold (deg) for sharp-edge shading.")
+    gen.add_argument("--no-normal-map", action="store_true", help="Skip normal map baking/usage.")
     gen.add_argument("--steps", type=int, default=15)
     gen.add_argument("--guidance-scale", type=float, default=6.0)
     gen.add_argument("--skip-delight", action="store_true")
@@ -80,6 +83,9 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         width=args.width,
         center_mode=args.center_mode,
         target_tris=args.target_tris,
+        max_tex=args.max_tex,
+        sharp_angle=args.sharp_angle,
+        bake_normal_map=not args.no_normal_map,
         steps=args.steps,
         guidance_scale=args.guidance_scale,
         skip_delight=args.skip_delight,

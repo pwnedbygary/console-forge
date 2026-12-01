@@ -95,7 +95,14 @@ class GenerateTab(QWidget):
         self.target_tris = QSpinBox()
         self.target_tris.setRange(500, 500000)
         self.target_tris.setSingleStep(500)
-        self.target_tris.setValue(int(getattr(cfg, "target_tris", 12500) or 12500))
+        self.target_tris.setValue(int(getattr(cfg, "target_tris", 25000) or 25000))
+        self.max_tex = QComboBox()
+        self.max_tex.addItems(["512", "1024", "2048"])
+        self.max_tex.setCurrentText(str(getattr(cfg, "max_tex", "1024") or "1024"))
+        self.max_tex.setToolTip("Embedded texture resolution (1024 recommended for crisp speaker grilles, labels, and logos)")
+        self.bake_normal_map = QCheckBox("Bake high-to-low normal map (35° hard edges)")
+        self.bake_normal_map.setChecked(bool(getattr(cfg, "bake_normal_map", True)))
+        self.bake_normal_map.setToolTip("Bakes micro-relief from the 660K raw mesh onto the decimated mesh and splits normals at 35° for crisp retro plastic edges")
         self.steps = QSpinBox()
         self.steps.setRange(1, 120)
         self.steps.setValue(int(getattr(cfg, "steps", 15) or 15))
@@ -149,6 +156,7 @@ class GenerateTab(QWidget):
         for label, w in (
             ("Console ID", self.console_id), ("Width (m)", self.width),
             ("Center Mode", self.center_mode), ("Target Tris", self.target_tris),
+            ("Max Texture", self.max_tex), ("", self.bake_normal_map),
             ("Steps", self.steps), ("Guidance", self.guidance),
             ("Skip Delight", self.skip_delight), ("Sharpen", self.sharpen),
             ("Metallic", metallic_row), ("Roughness", roughness_row),
@@ -304,6 +312,8 @@ class GenerateTab(QWidget):
             width=self.width.value(),
             center_mode=self.center_mode.currentText(),
             target_tris=self.target_tris.value(),
+            max_tex=int(self.max_tex.currentText()),
+            bake_normal_map=self.bake_normal_map.isChecked(),
             steps=self.steps.value(),
             guidance_scale=self.guidance.value(),
             skip_delight=self.skip_delight.isChecked(),

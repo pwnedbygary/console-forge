@@ -68,7 +68,7 @@ def main() -> None:
     ap.add_argument("--out-glb", required=True, help="Output textured GLB")
     ap.add_argument("--render-size", type=int, default=1024)
     ap.add_argument("--tex-size", type=int, default=1024)
-    ap.add_argument("--max-tex", type=int, default=512)
+    ap.add_argument("--max-tex", type=int, default=1024)
     ap.add_argument(
         "--skip-delight",
         action="store_true",
@@ -93,6 +93,12 @@ def main() -> None:
         type=float,
         default=0.48,
         help="glTF PBR roughnessFactor (0.05=glossy, 0.48=satin plastic, 0.90=matte)",
+    )
+    ap.add_argument(
+        "--normal-map",
+        type=str,
+        default="",
+        help="optional tangent-space normal map PNG/JPG to attach to the exported material",
     )
     args = ap.parse_args()
 
@@ -164,6 +170,14 @@ def main() -> None:
         mat.metallicFactor = args.metallic
     if hasattr(mat, "roughnessFactor"):
         mat.roughnessFactor = args.roughness
+
+    if args.normal_map and Path(args.normal_map).is_file():
+        norm_img = Image.open(args.normal_map).convert("RGB")
+        if max(norm_img.size) > args.max_tex:
+            norm_img = norm_img.resize((args.max_tex, args.max_tex), Image.Resampling.LANCZOS)
+        if hasattr(textured.visual.material, "normalTexture"):
+            textured.visual.material.normalTexture = norm_img
+            print(f"[paint] normal map attached: {args.normal_map}", flush=True)
 
     textured.export(str(out), include_normals=True)
 

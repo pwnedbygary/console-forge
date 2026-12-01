@@ -12,7 +12,8 @@ Run with:
         --out-glb out/model.glb --preview-dir out/preview \
         --name widget --target-width 0.34 \
         [--center-mode bottom|center] [--rot-xyz 0,0,0] \
-        [--left-front-edge left|right] [--target-tris 9000] [--tex-size 512]
+        [--left-front-edge left|right] [--target-tris 9000] [--tex-size 512] \
+        [--normal-map out/normal.png] [--sharp-angle 35]
 
 Only Blender built-ins (``bpy``, ``bmesh``, ``mathutils``, ``numpy``) plus the
 sibling :mod:`blender_proj_bake` helper module are used.
@@ -95,6 +96,10 @@ def parse_args(argv=None):
                    help="which vertical edge of the side refs faces the front")
     p.add_argument("--target-tris", type=int, default=9000, help="triangle budget")
     p.add_argument("--tex-size", type=int, default=512, help="baked texture size")
+    p.add_argument("--normal-map", default="",
+                   help="optional path to write a baked tangent normal map PNG")
+    p.add_argument("--sharp-angle", type=float, default=35.0,
+                   help="Edge Split angle threshold in degrees")
     return p.parse_args(argv)
 
 
@@ -254,6 +259,67 @@ def smart_unwrap(obj):
     bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.015)
     bpy.ops.object.mode_set(mode="OBJECT")
     log("smart_project done uv_layers=%d" % len(obj.data.uv_layers))
+
+
+def apply_edge_split(obj, sharp_angle_deg):
+    """Split hard edges so baked normals keep crisp corners under smooth shading."""
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+    mod = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+    mod.use_edge_angle = True
+    mod.split_angle = math.radians(float(sharp_angle_deg))
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    log("edge_split angle=%.2f deg verts=%d" % (sharp_angle_deg, len(obj.data.vertices)))
+
+
+def bake_normal_map(obj, high_obj, out_png, size=1024):
+    """Bake a tangent normal map from ``high_obj`` onto ``obj``'s UVs."""
+    sc = bpy.context.scene
+    prev_engine = sc.render.engine
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = 16
+
+    img = bpy.data.images.new("%s_Normal" % obj.name, size, size, alpha=False,
+                              float_buffer=False)
+    img.colorspace_settings.name = "Non-Color"
+
+    slot = obj.material_slots[0] if obj.material_slots else None
+    mat = slot.material if slot else None
+    if mat is None:
+        mat = bpy.data.materials.new("%s_NormalMat" % obj.name)
+        mat.use_nodes = True
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+    if not mat.use_nodes:
+        mat.use_nodes = True
+
+    node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = img
+    node.select = True
+    mat.node_tree.nodes.active = node
+
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.select_all(action="DESELECT")
+    high_obj.select_set(True)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+    bpy.ops.object.bake(type="NORMAL", use_selected_to_active=True,
+                        cage_extrusion=0.01, margin=8)
+
+    out_png = os.path.abspath(out_png)
+    os.makedirs(os.path.dirname(out_png) or ".", exist_ok=True)
+    img.filepath_raw = out_png
+    img.file_format = "PNG"
+    img.save()
+    mat.node_tree.nodes.remove(node)
+
+    sc.render.engine = prev_engine
+    log("normal map baked (%dx%d) -> %s" % (size, size, out_png))
+    return out_png
 
 
 # ---------------------------------------------------------------------------
@@ -502,6 +568,15 @@ def main():
         % (scale, np.round(bbox_size, 5).tolist(), np.round(bbox_min, 5).tolist()))
 
     # -- 5. manifold + triangle budget --------------------------------------
+    # Keep an untouched high-poly copy as the selected-to-active bake source.
+    high_obj = None
+    if args.normal_map:
+        high_obj = obj.copy()
+        high_obj.data = obj.data.copy()
+        bpy.context.collection.objects.link(high_obj)
+        log("normal map: high-poly source '%s' tris=%d"
+            % (high_obj.name, count_tris(high_obj.data)))
+
     verts, tris, boundary_edges, non_manifold = clean_and_triangulate(obj, target_tris)
 
     # Projection bounds must match the *final* geometry exactly.
@@ -516,6 +591,9 @@ def main():
     # -- 6. UVs -------------------------------------------------------------
     smart_unwrap(obj)
 
+    # Hard-angle splits keep crisp corners once the mesh is smooth-shaded.
+    apply_edge_split(obj, args.sharp_angle)
+
     # -- 7. projection + PBR bake ------------------------------------------
     proj_mat, temp_imgs = build_projection_material(
         name, tuple(bbox_min.tolist()), tuple(bbox_size.tolist()),
@@ -523,6 +601,20 @@ def main():
     albedo_png = bake_and_assign_pbr(obj, proj_mat, temp_imgs, preview_dir,
                                      name, tex_size)
     log("albedo baked -> %s" % albedo_png)
+
+    # -- 7b. normal map from the pre-decimation copy ------------------------
+    normal_png = None
+    if args.normal_map and high_obj is not None:
+        normal_png = bake_normal_map(obj, high_obj, args.normal_map, size=1024)
+        bpy.data.objects.remove(high_obj, do_unlink=True)
+        high_obj = None
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        log("normal map source removed")
+    elif high_obj is not None:
+        bpy.data.objects.remove(high_obj, do_unlink=True)
+        high_obj = None
 
     # -- 8. export GLB ------------------------------------------------------
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -554,6 +646,7 @@ def main():
         "extents_m": [float(v) for v in bbox_size],
         "tex_size": int(tex_size),
         "albedo_png": os.path.abspath(albedo_png),
+        "normal_png": (os.path.abspath(normal_png) if normal_png else None),
     }
     metrics_path = os.path.join(preview_dir, "%s_metrics.json" % name)
     with open(metrics_path, "w", encoding="utf-8") as fh:

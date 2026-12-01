@@ -34,7 +34,10 @@ class JobConfig:
     right: str = ""
     width: float = 0.34
     center_mode: str = "bottom"
-    target_tris: int = 12500
+    target_tris: int = 25000
+    max_tex: int = 1024
+    sharp_angle: float = 35.0
+    bake_normal_map: bool = True
     steps: int = 15
     guidance_scale: float = 6.0
     skip_delight: bool = False
@@ -167,6 +170,7 @@ def run_pipeline(job: JobConfig, cfg: Settings, on_log: Optional[LogFn] = None,
         clean_glb = out_dir / f"{job.name}_clean.glb"
         painted_glb = out_dir / f"{job.name}_painted.glb"
         contact_sheet = out_dir / f"{job.name}_contact_sheet.png"
+        normal_map = out_dir / f"{job.name}_normal.png"
         painted, sheet = str(painted_glb), str(contact_sheet)
 
         stage(1, 5, "Shape Generation")
@@ -193,19 +197,24 @@ def run_pipeline(job: JobConfig, cfg: Settings, on_log: Optional[LogFn] = None,
                 use[k] = str(cropped_png)
             else:
                 use[k] = refs[k]
-        _run_stage([blender, "--factory-startup", "-b", "--python", pdir / "blender_finalize_console.py", "--",
-                    "--raw-glb", raw_glb, "--front", use["front"], "--back", use["back"], "--left", use["left"],
-                    "--top", use["top"], "--out-glb", clean_glb, "--preview-dir", out_dir, "--name", job.name,
-                    "--target-width", job.width, "--center-mode", job.center_mode, "--target-tris", job.target_tris],
-                   env, log, cancel_event)
+        finalize_cmd = [blender, "--factory-startup", "-b", "--python", pdir / "blender_finalize_console.py", "--",
+                        "--raw-glb", raw_glb, "--front", use["front"], "--back", use["back"], "--left", use["left"],
+                        "--top", use["top"], "--out-glb", clean_glb, "--preview-dir", out_dir, "--name", job.name,
+                        "--target-width", job.width, "--center-mode", job.center_mode, "--target-tris", job.target_tris,
+                        "--sharp-angle", job.sharp_angle]
+        if job.bake_normal_map:
+            finalize_cmd += ["--normal-map", normal_map]
+        _run_stage(finalize_cmd, env, log, cancel_event)
         if not clean_glb.exists():
             raise RuntimeError(f"Cleanup stage finished but {clean_glb.name} is missing")
 
         stage(3, 5, "Texture Painting")
         _require_vram()
         paint_cmd = [env_py, pdir / "run_hunyuan_paint.py", "--mesh", clean_glb, "--image", refs["front"],
-                     "--out-glb", painted_glb, "--render-size", 1024, "--tex-size", 1024, "--max-tex", 512,
+                     "--out-glb", painted_glb, "--render-size", 1024, "--tex-size", 1024, "--max-tex", job.max_tex,
                      "--sharpen", job.sharpen, "--metallic", job.metallic, "--roughness", job.roughness]
+        if job.bake_normal_map and normal_map.exists():
+            paint_cmd += ["--normal-map", normal_map]
         if job.skip_delight:
             paint_cmd.append("--skip-delight")
         _run_stage(paint_cmd, env, log, cancel_event)
