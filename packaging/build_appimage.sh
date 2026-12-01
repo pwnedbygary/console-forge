@@ -33,6 +33,9 @@ cp -a "$PY_SRC" "$APPDIR/usr/venv"
 cp "$ROOT/packaging/AppRun" "$APPDIR/AppRun"
 cp "$ROOT/packaging/ConsoleForge.desktop" "$APPDIR/ConsoleForge.desktop"
 cp "$ROOT/packaging/console-forge.svg" "$APPDIR/console-forge.svg"
+# appimagetool wants a real 256x256 PNG icon named .DirIcon in the AppImage root
+cp "$ROOT/packaging/console-forge.png" "$APPDIR/console-forge.png"
+ln -sf console-forge.png "$APPDIR/.DirIcon"
 chmod +x "$APPDIR/AppRun"
 
 ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run "$APPDIR" "$ROOT/dist/ConsoleForge-x86_64.AppImage"
